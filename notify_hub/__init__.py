@@ -3,5 +3,5 @@ from .channels import ChannelError
 from .hub import Hub, notify
 from .models import Level
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 __all__ = ["ChannelError", "Hub", "Level", "notify", "__version__"]

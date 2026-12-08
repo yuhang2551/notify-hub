@@ -67,9 +67,13 @@ The key decisions:
 
 `~/.notify-hub/.env`; the folder and its files are readable only by you. It holds only the channel and the Lark app bot (`LARK_APP_ID`, `LARK_APP_SECRET`, `LARK_RECEIVE_ID`), the same bot the mail monitor uses, and `notify-hub init --from ~/.mail-monitor/.env` copies it over. The receiver type comes from the id's prefix (`oc_` a chat, `ou_` a person), so there is nothing else to fill in. 0.2's settings can stay in the file; they are no longer read.
 
+## Feedback: emoji reactions (0.4)
+
+When a caller wants your opinion of a push (the mail monitor wants to know whether a mail really mattered), it uses emoji reactions rather than buttons: `send --json` returns the Lark message id, the caller keeps it, and on its next run reads the reactions on those messages with `reactions`. notify-hub still runs only when called, with no daemon and no open port; it does not matter if the Mac is asleep when you tap. The cost is one more permission, `im:message.reactions:read`, and one card can stand for only one thing.
+
 ## Later
 
-- **Two-way buttons**: tap "Done" or "Remind me later" on a card and the answer goes back to the program that sent it. Lark's long-connection mode needs no public URL, and card button callbacks arrive over the same connection (see the [Hermes Agent Lark setup guide](https://hermes-agent.nousresearch.com/docs/user-guide/messaging/feishu)); the cost is that notify-hub would have to keep running.
+- **Two-way buttons**: tap "Done" or "Remind me later" on a card and the answer goes back to the program that sent it. Lark's long-connection mode needs no public URL, and card button callbacks arrive over the same connection (see the [Hermes Agent Lark setup guide](https://hermes-agent.nousresearch.com/docs/user-guide/messaging/feishu)); the cost is that notify-hub would have to keep running, and a tap while the Mac sleeps fails. 0.4 uses emoji reactions instead (see above).
 - A local HTTP endpoint, routing sources to different chats, channels other than Lark.
 
 ## Why not an existing tool

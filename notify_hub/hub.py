@@ -32,6 +32,7 @@ class Hub:
         self.clock = clock or time.time
         self.sleep = sleep or time.sleep
         self._channel = channel
+        self.last_message_id: str | None = None  # 最后一次发出去的消息在 Lark 里的 id，调用方拿它去读表情回应
 
     def __enter__(self) -> Hub:
         return self
@@ -67,12 +68,30 @@ class Hub:
         while True:
             attempt += 1
             try:
-                self.channel().send(msg)
+                self.last_message_id = self.channel().send(msg)
                 return attempt
             except ChannelError as exc:
                 if not exc.network or attempt > len(self.retry_delays):
                     raise
                 self.sleep(self.retry_delays[attempt - 1])
+
+    def reactions(self, message_ids: Sequence[str]) -> dict[str, dict[str, Any]]:
+        """读这几条消息上的表情回应。返回 {消息 id: {"reactions": [...]}}，某一条读不了（撤回了、没权限）就是 {"error": "..."}。
+        只有 Lark 渠道能读；配置不对抛 ChannelError。"""
+        channel = self.channel()
+        reader = getattr(channel, "reactions", None)
+        if reader is None:
+            raise ChannelError(f"{channel.name} 渠道读不了表情回应，只有 Lark 能读")
+        result: dict[str, dict[str, Any]] = {}
+        for message_id in dict.fromkeys(message_ids):
+            if not message_id.startswith("om_"):
+                result[message_id] = {"error": "不是 Lark 消息 id（应以 om_ 开头）"}
+                continue
+            try:
+                result[message_id] = {"reactions": reader(message_id)}
+            except ChannelError as exc:
+                result[message_id] = {"error": str(exc)}
+        return result
 
     def send_test(self, text: str = "") -> int:
         return self.send("notify-hub 测试消息", text or "收到这条，说明推送通了 ✅", source="notify-hub")

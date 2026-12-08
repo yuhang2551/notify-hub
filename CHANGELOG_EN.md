@@ -6,7 +6,17 @@ Recorded increment by increment: what each step added, how far it was verified, 
 
 ## Next
 
-1. Later: two-way buttons on cards (tap "Done" or "Remind me later" and the answer goes back to the program that sent it).
+1. On the Mac: grant `im:message.reactions:read`, upgrade to 0.4.0, tap 👍 on a card and read it back with `notify-hub reactions`.
+2. Later: real buttons on cards. They need a daemon on the Mac to catch the tap; emoji reactions stand in for now.
+
+## 2026-12-08 · 0.4.0: message ids and reading reactions
+
+- Why: the mail monitor wants your feedback in Lark (this mail mattered / it did not) so it gets more accurate over time. Real card buttons need a program online the moment you tap, so a daemon on the Mac, and a tap while it sleeps fails; an emoji reaction is one tap, and the caller reads it on its next run.
+- `send --json`: on success prints one line of JSON with the id Lark gave the message (starting `om_`). Without `--json` the output is unchanged.
+- New command `reactions`: reads the emoji reactions on one or more messages, with `--json` for programs. A message that cannot be read gets its own reason; if none can be read the exit code is 1. Read-only.
+- New permission: grant the app `im:message.reactions:read` in the Lark developer console and publish a new version.
+- Python: `Hub.last_message_id` is the id of the last message sent; `Hub.reactions(ids)` reads reactions. `notify()` is unchanged.
+- 95 tests (7 new: id returned on send, paged reactions, one failure not affecting the rest, console cannot read, output of both commands).
 
 ## 2026-10-28 · 0.3.0 checked on the Mac
 
