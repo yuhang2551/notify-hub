@@ -67,9 +67,13 @@ notify-hub 把「发到 Lark」这一层抽出来：程序只管说「发生了�
 
 `~/.notify-hub/.env`，目录和文件都只有自己能读。只有渠道和 Lark 应用机器人的几项（`LARK_APP_ID`、`LARK_APP_SECRET`、`LARK_RECEIVE_ID`），和邮件监控是同一套，`notify-hub init --from ~/.mail-monitor/.env` 直接复制。收件方类型按 id 前缀判断（`oc_` 群、`ou_` 个人），不用另外填。0.2 的配置项留在文件里也没关系，不再读。
 
+## 反馈：表情回应（0.4）
+
+调用方要知道你对一条推送的看法（比如邮件监控想知道这封到底重不重要），用的是表情回应而不是按钮：`send --json` 交回 Lark 消息 id，调用方记下来，下次运行时用 `reactions` 读这些消息上的表情。notify-hub 还是被调用时才运行，不常驻、不开端口；你点表情时 Mac 睡着也没关系。代价是要多开一个权限 `im:message.reactions:read`，而且一张卡只能对应一件事。
+
 ## 以后再做
 
-- **双向按钮**：在卡片上点「已处理」「稍后提醒」，结果传回原来的程序。Lark 的长连接模式不需要公网地址，卡片按钮的回调也能从这条连接收到（见 [Hermes Agent 的 Lark 接入说明](https://hermes-agent.nousresearch.com/docs/user-guide/messaging/feishu)），代价是 notify-hub 要一直运行。
+- **双向按钮**：在卡片上点「已处理」「稍后提醒」，结果传回原来的程序。Lark 的长连接模式不需要公网地址，卡片按钮的回调也能从这条连接收到（见 [Hermes Agent 的 Lark 接入说明](https://hermes-agent.nousresearch.com/docs/user-guide/messaging/feishu)），代价是 notify-hub 要一直运行，Mac 睡着时点了会报错。0.4 先用表情回应代替（见上）。
 - 本机 HTTP 接口、按来源分到不同的群、Lark 以外的渠道。
 
 ## 为什么不用现成的

@@ -1,4 +1,4 @@
-"""命令行入口：notify-hub send | test | chats | init | claude-hook | version"""
+"""命令行入口：notify-hub send | reactions | test | chats | init | claude-hook | version"""
 from __future__ import annotations
 
 import json
@@ -45,6 +45,9 @@ def send(
     source: str = typer.Option("default", "--source", "-s", help="哪个程序发的，比如 mail、timefence，写在卡片底部"),
     link: str | None = typer.Option(None, "--link", help="卡片上加一个「打开」按钮，只接受 http(s) 网址"),
     quiet: bool = typer.Option(False, "--quiet", "-q", help="推送成功时不打印"),
+    as_json: bool = typer.Option(
+        False, "--json", help='成功时打印一行 JSON：{"ok": true, "message_id": "om_…", "attempts": 1}，调用方记下 message_id 以后好读表情回应'
+    ),
     key: str | None = typer.Option(None, "--key", hidden=True),  # 0.2 版去重用的；0.3 不去重，留着只是让旧的调用不报错
 ) -> None:
     """马上推一条通知。连不上 Lark 或 Lark 一时出错，隔 2 秒、5 秒各重试一次。
@@ -60,8 +63,39 @@ def send(
         except ChannelError as exc:
             typer.echo(f"❌ 没发出去：{exc}", err=True)
             raise typer.Exit(1) from None
-    if not quiet:
+        message_id = hub.last_message_id
+    if as_json:
+        typer.echo(json.dumps({"ok": True, "message_id": message_id, "attempts": attempts}, ensure_ascii=False))
+    elif not quiet:
         typer.echo("✅ 已推送" + (f"（试了 {attempts} 次）" if attempts > 1 else ""))
+
+
+@app.command()
+def reactions(
+    message_ids: list[str] = typer.Argument(..., help="Lark 消息 id（om_ 开头），可以一次写好几个"),
+    as_json: bool = typer.Option(False, "--json", help="打印一行 JSON，给程序读"),
+) -> None:
+    """读消息上的表情回应，比如你在推送卡片上点的 👍 👎。只读，不改任何东西。
+    需要在 Lark 开发者后台给应用开权限 im:message.reactions:read。
+    退出码：0 读到了（某几条读不了会单独写出原因）；1 一条都读不了（配置不对、没权限、连不上）。"""
+    with Hub(_settings()) as hub:
+        try:
+            result = hub.reactions(message_ids)
+        except ChannelError as exc:
+            typer.echo(f"❌ {exc}", err=True)
+            raise typer.Exit(1) from None
+    failed = all("error" in item for item in result.values())
+    if as_json:
+        typer.echo(json.dumps(result, ensure_ascii=False))
+    else:
+        for message_id, item in result.items():
+            if "error" in item:
+                typer.echo(f"{message_id}：❌ {item['error']}")
+                continue
+            emojis = [r["emoji"] + ("" if r["by"] == "user" else f"（{r['by']}）") for r in item["reactions"]]
+            typer.echo(f"{message_id}：{'、'.join(emojis) if emojis else '没有表情回应'}")
+    if failed:
+        raise typer.Exit(1)
 
 
 @app.command()

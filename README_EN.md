@@ -36,7 +36,7 @@ You need a Lark (or Feishu) app bot:
 
 1. [Lark developer console](https://open.larksuite.com/app) (Feishu: open.feishu.cn) → create a custom app, for example "Notifier".
 2. Add Features → Bot.
-3. Under Permissions & Scopes turn on `im:message:send_as_bot` (send messages as the app) and `im:chat:readonly` (list the chats the bot is in).
+3. Under Permissions & Scopes turn on `im:message:send_as_bot` (send messages as the app) and `im:chat:readonly` (list the chats the bot is in). To read emoji reactions on cards (see "Reading reactions" below), also turn on `im:message.reactions:read`.
 4. Version Management & Release → create and publish a version that is available to you.
 5. In Lark, create a chat (just you is fine), then chat settings → Bots → add the app's bot.
 
@@ -75,6 +75,7 @@ echo "2 GB of disk left" | notify-hub send "Backup failed" --level urgent --sour
 | `--source` | Which program sent it, such as `mail` or `timefence`; shown at the bottom of the card |
 | `--link` | Adds an "Open" button to the card, labelled with the site's domain |
 | `--quiet` | Print nothing when the push succeeds |
+| `--json` | On success print one line of JSON: `{"ok": true, "message_id": "om_…", "attempts": 1}`. `message_id` is the message's id in Lark, used later to read its reactions; it is `null` when sending to the terminal (console) |
 
 | Exit code | Meaning | What the caller can do |
 |---|---|---|
@@ -96,6 +97,22 @@ except ChannelError as exc:
 ```
 
 `notify()` returns the number of attempts it took; bad arguments raise `ValueError`.
+
+## Reading reactions
+
+Tap an emoji on a pushed card on your phone (👍 or 👎, say) and the calling program can read it back later as your feedback. notify-hub only reads: no daemon, no open port. The caller runs it whenever it wants to look.
+
+```bash
+notify-hub send "Advisor: report due Friday" --json
+notify-hub reactions om_xxx om_yyy
+notify-hub reactions om_xxx --json
+```
+
+The first line gets the message id with `--json`; the other two read the reactions on those messages. `--json` prints `{"om_xxx": {"reactions": [{"emoji": "THUMBSUP", "by": "user", "operator_id": "ou_…", "time": "milliseconds"}]}}`; `by` is `user` for a person and `app` for a bot. A message that cannot be read (recalled, too old) gets `{"error": "reason"}` without affecting the others. Emoji names are Lark's: 👍 is `THUMBSUP`. If you are unsure of a name, tap it and run this command.
+
+Exit codes: 0 read; 1 none could be read (bad config, `im:message.reactions:read` not granted, Lark unreachable).
+
+The mail monitor uses it this way: it keeps the message id of each push, reads your 👍 and 👎 on its hourly run, stores them as your labels, and takes them into account the next time the same sender writes.
 
 ## The caller decides when
 
@@ -160,6 +177,7 @@ Putting `Stop` in `~/.claude/settings.json` is not recommended: in interactive u
 |---|---|
 | `notify-hub test` | Sends a test message to check the configuration |
 | `notify-hub chats` | Lists the chats the bot is in |
+| `notify-hub reactions` | Reads emoji reactions on messages, see above |
 | `notify-hub init` | Creates the config file; leaves an existing one alone |
 | `notify-hub claude-hook` | For Claude Code hooks, see above |
 | `notify-hub version` | Shows which version is installed |
@@ -175,7 +193,7 @@ Putting `Stop` in `~/.claude/settings.json` is not recommended: in interactive u
 
 ## Not done yet
 
-Two-way buttons on cards, such as tapping "Done" to tell the program that sent it. See the [changelog](CHANGELOG_EN.md).
+Real buttons on cards (tap "Done" to tell the program that sent it): Lark needs a program online to answer the moment a button is tapped, which means a daemon on the Mac. Emoji reactions stand in for now: one tap, read on the caller's next run, not lost while the Mac sleeps. See the [changelog](CHANGELOG_EN.md).
 
 ## Development
 
@@ -184,4 +202,4 @@ uv venv && uv pip install -e ".[dev]"
 .venv/bin/python -m pytest -q
 ```
 
-88 tests against a fake Lark API, no network. The design is in [docs/design_EN.md](docs/design_EN.md).
+95 tests against a fake Lark API, no network. The design is in [docs/design_EN.md](docs/design_EN.md).

@@ -36,7 +36,7 @@ uv tool install git+https://github.com/yuhang2551/notify-hub
 
 1. [Lark 开发者后台](https://open.larksuite.com/app)（飞书是 open.feishu.cn）→ 创建企业自建应用，比如叫「通知助手」。
 2. 添加应用能力 → 机器人。
-3. 权限管理里开 `im:message:send_as_bot`（以应用身份发消息）和 `im:chat:readonly`（查机器人在哪些群）。
+3. 权限管理里开 `im:message:send_as_bot`（以应用身份发消息）和 `im:chat:readonly`（查机器人在哪些群）。要读卡片上的表情回应（见下面「读表情回应」），再开 `im:message.reactions:read`。
 4. 版本管理与发布 → 创建版本并发布，可用范围包括你自己。
 5. 在 Lark 里建一个群（只有你自己也行），群设置 → 群机器人 → 添加这个应用的机器人。
 
@@ -75,6 +75,7 @@ echo "磁盘只剩 2GB" | notify-hub send "备份失败" --level urgent --source
 | `--source` | 哪个程序发的，比如 `mail`、`timefence`，写在卡片底部 |
 | `--link` | 卡片上加一个「打开」按钮，按钮上写着网站域名 |
 | `--quiet` | 推送成功时不打印 |
+| `--json` | 成功时打印一行 JSON：`{"ok": true, "message_id": "om_…", "attempts": 1}`。`message_id` 是这条消息在 Lark 里的 id，以后用它读表情回应；发到终端（console）时是 `null` |
 
 | 退出码 | 意思 | 调用方可以怎么办 |
 |---|---|---|
@@ -96,6 +97,22 @@ except ChannelError as exc:
 ```
 
 `notify()` 返回试了几次；参数写错时抛 `ValueError`。
+
+## 读表情回应
+
+你在手机上给推送卡片点个表情（比如 👍 👎），调用方以后可以读回来，当成你的反馈。notify-hub 只负责读，不常驻、不开端口：调用方什么时候想看了，就调用一次。
+
+```bash
+notify-hub send "导师：周五前交报告" --json
+notify-hub reactions om_xxx om_yyy
+notify-hub reactions om_xxx --json
+```
+
+第一行发送时用 `--json` 拿到消息 id；后两行读这些消息上的表情。`--json` 输出 `{"om_xxx": {"reactions": [{"emoji": "THUMBSUP", "by": "user", "operator_id": "ou_…", "time": "毫秒时间戳"}]}}`；`by` 是 `user` 表示人点的，`app` 表示机器人点的；某一条读不了（撤回了、太久以前）就是 `{"error": "原因"}`，不影响其他几条。表情名是 Lark 的写法，👍 是 `THUMBSUP`，不确定某个表情叫什么，点一下再用这个命令看。
+
+退出码：0 读到了；1 一条都读不了（配置不对、没开 `im:message.reactions:read`、连不上）。
+
+邮件监控就是这样用的：推送时记下消息 id，每小时巡检时读一遍你点的 👍 👎，存成你的标注，下次判断同一个发件人时参考。
 
 ## 时间由调用方决定
 
@@ -160,6 +177,7 @@ claude -p "把这批实验跑完" --settings '{"hooks":{"Stop":[{"hooks":[{"type
 |---|---|
 | `notify-hub test` | 发一条测试消息，检查配置通不通 |
 | `notify-hub chats` | 列出机器人所在的群 |
+| `notify-hub reactions` | 读消息上的表情回应，见上面 |
 | `notify-hub init` | 生成配置文件，已经有了就不动 |
 | `notify-hub claude-hook` | 给 Claude Code 的 hooks 用，见上面 |
 | `notify-hub version` | 看装的是哪个版本 |
@@ -175,7 +193,7 @@ claude -p "把这批实验跑完" --settings '{"hooks":{"Stop":[{"hooks":[{"type
 
 ## 还没做
 
-卡片上的双向按钮，比如点「已处理」传回原来的程序。见 [更新记录](CHANGELOG.md)。
+卡片上真正的按钮（点「已处理」传回原来的程序）：Lark 要求按钮被点的那一刻有程序在线接住，那就得在 Mac 上常驻一个进程。现在用表情回应代替：点一下就行，调用方下次运行时再读，Mac 睡着也不丢。见 [更新记录](CHANGELOG.md)。
 
 ## 开发
 
@@ -184,4 +202,4 @@ uv venv && uv pip install -e ".[dev]"
 .venv/bin/python -m pytest -q
 ```
 
-88 个测试，用假的 Lark 接口，不联网。设计说明见 [docs/design.md](docs/design.md)。
+95 个测试，用假的 Lark 接口，不联网。设计说明见 [docs/design.md](docs/design.md)。
